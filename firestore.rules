@@ -1,0 +1,369 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'p06052749@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalNumber(data, field, minVal, maxVal) {
+      return !(field in data) || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidOptionalBool(data, field) {
+      return !(field in data) || (data[field] is bool);
+    }
+
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'plan', 'freeExportsUsed', 'freeExportsLimit', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'plan', 'freeExportsUsed', 'freeExportsLimit', 'chatMessagesToday', 'storageBytesUsed', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() <= 120
+        && isValidOptionalString(data, 'photoURL', 1000)
+        && data.plan in ['free', 'creator', 'pro', 'enterprise']
+        && data.freeExportsUsed is number && data.freeExportsUsed >= 0 && data.freeExportsUsed <= 100000
+        && data.freeExportsLimit is number && data.freeExportsLimit >= 0 && data.freeExportsLimit <= 100000
+        && isValidOptionalNumber(data, 'chatMessagesToday', 0, 100000)
+        && isValidOptionalNumber(data, 'storageBytesUsed', 0, 1099511627776)
+        && data.role in ['user', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'status', 'category', 'aspectRatio', 'quality', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'status', 'category', 'sourceFileId', 'sourceFileName',
+          'referenceFileId', 'durationSec', 'width', 'height', 'fileSizeBytes',
+          'aspectRatio', 'quality', 'trimStart', 'trimEnd', 'brightness', 'contrast',
+          'saturation', 'warmth', 'sharpness', 'vignette', 'speed', 'volume', 'muted',
+          'denoiseAudio', 'fadeInSec', 'fadeOutSec', 'presetName', 'lastExportJobId',
+          'thumbnailUrl', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.status in ['draft', 'saved', 'exported', 'failed']
+        && data.category in ['editing', 'reference', 'generated_image']
+        && isValidOptionalString(data, 'sourceFileId', 128)
+        && isValidOptionalString(data, 'sourceFileName', 255)
+        && isValidOptionalString(data, 'referenceFileId', 128)
+        && isValidOptionalNumber(data, 'durationSec', 0, 86400)
+        && isValidOptionalNumber(data, 'width', 0, 8192)
+        && isValidOptionalNumber(data, 'height', 0, 8192)
+        && isValidOptionalNumber(data, 'fileSizeBytes', 0, 10737418240)
+        && data.aspectRatio in ['16:9', '9:16', '1:1']
+        && data.quality in ['720p', '1080p', '4k']
+        && isValidOptionalNumber(data, 'trimStart', 0, 86400)
+        && isValidOptionalNumber(data, 'trimEnd', 0, 86400)
+        && isValidOptionalNumber(data, 'brightness', -1, 1)
+        && isValidOptionalNumber(data, 'contrast', 0.2, 2.5)
+        && isValidOptionalNumber(data, 'saturation', 0, 3)
+        && isValidOptionalNumber(data, 'warmth', -1, 1)
+        && isValidOptionalNumber(data, 'sharpness', 0, 2)
+        && isValidOptionalNumber(data, 'vignette', 0, 1)
+        && isValidOptionalNumber(data, 'speed', 0.5, 2.0)
+        && isValidOptionalNumber(data, 'volume', 0, 2.0)
+        && isValidOptionalBool(data, 'muted')
+        && isValidOptionalBool(data, 'denoiseAudio')
+        && isValidOptionalNumber(data, 'fadeInSec', 0, 10)
+        && isValidOptionalNumber(data, 'fadeOutSec', 0, 10)
+        && isValidOptionalString(data, 'presetName', 64)
+        && isValidOptionalString(data, 'lastExportJobId', 128)
+        && isValidOptionalString(data, 'thumbnailUrl', 1000)
+        && isValidOptionalString(data, 'notes', 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHistoryEntry(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'projectId', 'summary', 'source', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'projectId', 'summary', 'source', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 240
+        && data.source in ['manual', 'chatbot', 'preset', 'export', 'upload']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidExportJob(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'projectId', 'projectTitle', 'status', 'aspectRatio', 'quality', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'projectId', 'projectTitle', 'status', 'aspectRatio', 'quality', 'outputFileId', 'outputBytes', 'durationSec', 'errorMessage', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.projectTitle is string && data.projectTitle.size() <= 120
+        && data.status in ['queued', 'processing', 'completed', 'failed']
+        && data.aspectRatio in ['16:9', '9:16', '1:1']
+        && data.quality in ['720p', '1080p', '4k']
+        && isValidOptionalString(data, 'outputFileId', 128)
+        && isValidOptionalNumber(data, 'outputBytes', 0, 10737418240)
+        && isValidOptionalNumber(data, 'durationSec', 0, 86400)
+        && isValidOptionalString(data, 'errorMessage', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'projectId', 'role', 'text', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'projectId', 'role', 'text', 'suggestedActionLabel', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.projectId is string && data.projectId.size() <= 128
+        && data.role in ['user', 'assistant']
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 4000
+        && isValidOptionalString(data, 'suggestedActionLabel', 200)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSupportRequest(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'userEmail', 'subject', 'message', 'type', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'userEmail', 'subject', 'message', 'type', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.userEmail is string && data.userEmail.size() <= 254
+        && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 160
+        && data.message is string && data.message.size() >= 4 && data.message.size() <= 2000
+        && data.type in ['support', 'billing_request', 'feature_request']
+        && data.status in ['open', 'in_review', 'resolved']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlatformConfig(data) {
+      return data.keys().hasAll(['freeExportsLimit', 'freeChatDailyLimit', 'creatorPriceUsd', 'proPriceUsd', 'enterprisePriceUsd', 'maxUploadMb', 'updatedAt'])
+        && data.keys().hasOnly(['freeExportsLimit', 'freeChatDailyLimit', 'creatorPriceUsd', 'proPriceUsd', 'enterprisePriceUsd', 'maxUploadMb', 'updatedAt'])
+        && data.freeExportsLimit is number && data.freeExportsLimit >= 0 && data.freeExportsLimit <= 100
+        && data.freeChatDailyLimit is number && data.freeChatDailyLimit >= 1 && data.freeChatDailyLimit <= 5000
+        && data.creatorPriceUsd is number && data.creatorPriceUsd >= 0 && data.creatorPriceUsd <= 10000
+        && data.proPriceUsd is number && data.proPriceUsd >= 0 && data.proPriceUsd <= 10000
+        && data.enterprisePriceUsd is number && data.enterprisePriceUsd >= 0 && data.enterprisePriceUsd <= 50000
+        && data.maxUploadMb is number && data.maxUploadMb >= 10 && data.maxUploadMb <= 2048
+        && data.updatedAt is timestamp;
+    }
+
+    // Admin membership documents
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Private user accounts (PII isolated per user; non-owners cannot read)
+    match /users/{userId}/private/account {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidUserAccount(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().freeExportsUsed == 0
+        && incoming().freeExportsLimit == 5
+        && incoming().plan == 'free'
+        && (incoming().role == 'user' || isBootstrappedAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isValidUserAccount(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().plan == existing().plan
+            && incoming().freeExportsLimit == existing().freeExportsLimit
+            && incoming().freeExportsUsed >= existing().freeExportsUsed
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'freeExportsUsed', 'chatMessagesToday', 'storageBytesUsed', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Projects (owner or admin)
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(projectId)
+        && isVerified()
+        && isValidProject(incoming())
+        && incoming().id == projectId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId)
+        && isVerified()
+        && isValidProject(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'status', 'category', 'sourceFileId', 'sourceFileName',
+              'referenceFileId', 'durationSec', 'width', 'height', 'fileSizeBytes',
+              'aspectRatio', 'quality', 'trimStart', 'trimEnd', 'brightness', 'contrast',
+              'saturation', 'warmth', 'sharpness', 'vignette', 'speed', 'volume', 'muted',
+              'denoiseAudio', 'fadeInSec', 'fadeOutSec', 'presetName', 'lastExportJobId',
+              'thumbnailUrl', 'notes', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(projectId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      // Subcollection: immutable editing history
+      match /history/{entryId} {
+        allow get: if isValidId(projectId) && isValidId(entryId) && isSignedIn() && (
+          get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin()
+        );
+        allow list: if isSignedIn() && (
+          get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin()
+        );
+        allow create: if isValidId(projectId) && isValidId(entryId)
+          && isVerified()
+          && isValidHistoryEntry(incoming())
+          && incoming().id == entryId
+          && incoming().projectId == projectId
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/projects/$(projectId))
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isValidId(projectId) && isValidId(entryId) && isVerified() && (
+          existing().ownerId == request.auth.uid || isAdmin()
+        );
+      }
+    }
+
+    // Export jobs (owner or admin)
+    match /exportJobs/{jobId} {
+      allow get: if isValidId(jobId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(jobId)
+        && isVerified()
+        && isValidExportJob(incoming())
+        && incoming().id == jobId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/projects/$(incoming().projectId));
+      allow update: if isValidId(jobId)
+        && isVerified()
+        && isValidExportJob(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerId == request.auth.uid
+            && !(existing().status in ['completed', 'failed'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'outputFileId', 'outputBytes', 'durationSec', 'errorMessage', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(jobId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Chatbot messages
+    match /chatMessages/{messageId} {
+      allow get: if isValidId(messageId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(messageId)
+        && isVerified()
+        && isValidChatMessage(incoming())
+        && incoming().id == messageId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(messageId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Support and billing requests
+    match /supportRequests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(requestId)
+        && isVerified()
+        && isValidSupportRequest(incoming())
+        && incoming().id == requestId
+        && incoming().ownerId == request.auth.uid
+        && incoming().userEmail == request.auth.token.email
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId)
+        && isAdmin()
+        && isValidSupportRequest(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().userEmail == existing().userEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // Platform config (readable by signed-in users, writable only by admin)
+    match /platformConfig/{configId} {
+      allow get: if isValidId(configId) && isSignedIn();
+      allow list: if false;
+      allow create, update: if isValidId(configId)
+        && isAdmin()
+        && isValidPlatformConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Admin collection group read for users? Keep strict per-path above; admin overview uses server API + own collections.
+  }
+}

@@ -1,0 +1,192 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "User Account",
+      "description": "Private user account metadata, subscription tier, and free-export counters.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 1000 },
+        "plan": { "type": "string", "enum": ["free", "creator", "pro", "enterprise"] },
+        "freeExportsUsed": { "type": "number" },
+        "freeExportsLimit": { "type": "number" },
+        "chatMessagesToday": { "type": "number" },
+        "storageBytesUsed": { "type": "number" },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "plan", "freeExportsUsed", "freeExportsLimit", "role", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "Admin Record",
+      "description": "Marker document granting administrator RBAC privileges.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 254 },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "grantedAt"]
+    },
+    "Project": {
+      "title": "Video Project",
+      "description": "A user video editing project with timeline adjustments, references, and media metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["draft", "saved", "exported", "failed"] },
+        "category": { "type": "string", "enum": ["editing", "reference", "generated_image"] },
+        "sourceFileId": { "type": "string", "maxLength": 128 },
+        "sourceFileName": { "type": "string", "maxLength": 255 },
+        "referenceFileId": { "type": "string", "maxLength": 128 },
+        "durationSec": { "type": "number" },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "fileSizeBytes": { "type": "number" },
+        "aspectRatio": { "type": "string", "enum": ["16:9", "9:16", "1:1"] },
+        "quality": { "type": "string", "enum": ["720p", "1080p", "4k"] },
+        "trimStart": { "type": "number" },
+        "trimEnd": { "type": "number" },
+        "brightness": { "type": "number" },
+        "contrast": { "type": "number" },
+        "saturation": { "type": "number" },
+        "warmth": { "type": "number" },
+        "sharpness": { "type": "number" },
+        "vignette": { "type": "number" },
+        "speed": { "type": "number" },
+        "volume": { "type": "number" },
+        "muted": { "type": "boolean" },
+        "denoiseAudio": { "type": "boolean" },
+        "fadeInSec": { "type": "number" },
+        "fadeOutSec": { "type": "number" },
+        "presetName": { "type": "string", "maxLength": 64 },
+        "lastExportJobId": { "type": "string", "maxLength": 128 },
+        "thumbnailUrl": { "type": "string", "maxLength": 1000 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "status", "category", "aspectRatio", "quality", "createdAt", "updatedAt"]
+    },
+    "ExportJob": {
+      "title": "Export Job",
+      "description": "Record of a real FFmpeg video rendering job.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectTitle": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["queued", "processing", "completed", "failed"] },
+        "aspectRatio": { "type": "string", "enum": ["16:9", "9:16", "1:1"] },
+        "quality": { "type": "string", "enum": ["720p", "1080p", "4k"] },
+        "outputFileId": { "type": "string", "maxLength": 128 },
+        "outputBytes": { "type": "number" },
+        "durationSec": { "type": "number" },
+        "errorMessage": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "projectId", "projectTitle", "status", "aspectRatio", "quality", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "Chat Message",
+      "description": "Conversational message with the EDITRA AI Gemini assistant.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "suggestedActionLabel": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "projectId", "role", "text", "createdAt"]
+    },
+    "SupportRequest": {
+      "title": "Support Request",
+      "description": "User support ticket or plan upgrade request submitted for admin review.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "maxLength": 254 },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 4, "maxLength": 2000 },
+        "type": { "type": "string", "enum": ["support", "billing_request", "feature_request"] },
+        "status": { "type": "string", "enum": ["open", "in_review", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "userEmail", "subject", "message", "type", "status", "createdAt", "updatedAt"]
+    },
+    "PlatformConfig": {
+      "title": "Platform Config",
+      "description": "Admin-managed plans, pricing, and free-tier usage limits.",
+      "type": "object",
+      "properties": {
+        "freeExportsLimit": { "type": "number" },
+        "freeChatDailyLimit": { "type": "number" },
+        "creatorPriceUsd": { "type": "number" },
+        "proPriceUsd": { "type": "number" },
+        "enterprisePriceUsd": { "type": "number" },
+        "maxUploadMb": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["freeExportsLimit", "freeChatDailyLimit", "creatorPriceUsd", "proPriceUsd", "enterprisePriceUsd", "maxUploadMb", "updatedAt"]
+    },
+    "HistoryEntry": {
+      "title": "Editing History Entry",
+      "description": "Immutable log of edits applied to a video project.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "source": { "type": "string", "enum": ["manual", "chatbot", "preset", "export", "upload"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "projectId", "summary", "source", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/account": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account record including email, plan, and free export counters."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted administrator membership markers."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "User video editing projects."
+    },
+    "/projects/{projectId}/history/{entryId}": {
+      "schema": { "$ref": "#/entities/HistoryEntry" },
+      "description": "Immutable editing history entries per project."
+    },
+    "/exportJobs/{jobId}": {
+      "schema": { "$ref": "#/entities/ExportJob" },
+      "description": "Video rendering jobs created per account."
+    },
+    "/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Gemini chatbot conversation history per account."
+    },
+    "/supportRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/SupportRequest" },
+      "description": "Support and billing requests reviewed by admins."
+    },
+    "/platformConfig/{configId}": {
+      "schema": { "$ref": "#/entities/PlatformConfig" },
+      "description": "Platform plan pricing and usage limits configured by admins."
+    }
+  }
+}

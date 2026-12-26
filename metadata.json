@@ -1,0 +1,6 @@
+{
+  "name": "EDITRA AI",
+  "description": "Your Video. Your Vision. AI Perfection. Professional AI video editing studio powered by Gemini conversational intelligence and a real FFmpeg processing backend.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
